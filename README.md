@@ -42,7 +42,7 @@ supplied.
 
 ## Pricing
 
-The API runs on a cloud WhatsApp number that stays connected 24/7, linked to your own WhatsApp. Plans start at $15 a month for 1 number ($39 for 3 numbers, $99 for 10; yearly is 20% off). The 7-day free trial needs no card and covers 1 number and up to 3 chats. Details: https://dev.blueticks.co/pricing
+The API runs on a cloud WhatsApp number that stays connected 24/7, linked to your own WhatsApp. Plans start at $15 a month for 1 number ($39 for 3 numbers, $99 for 10; yearly is 20% off). The 7-day free trial is for new accounts only, needs no card, and covers 1 number and up to 3 chats. Details: https://dev.blueticks.co/pricing
 
 ## Resources
 
