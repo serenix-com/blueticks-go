@@ -39,6 +39,13 @@ produces must follow these rules.
 - `.github/workflows/**`
 - `CLAUDE.md` (this file)
 
+### One idempotency key per create call (keep this)
+
+`transport.go` gives every POST without a caller's key one automatic key (`bt-auto-…`), the same on
+every retry of that call. Without it, a lost answer sends a customer's message twice. So:
+every method that takes an idempotency key passes it on to the transport, no method makes
+a key itself, and `one_key_per_create_test.go` must stay and pass.
+
 ## Spec coverage audit (REQUIRED before completion)
 
 Before producing your final diff, you MUST perform this audit. A regenerated SDK that's missing an op or resource that's in the spec is a P0 bug — it's invisible to every downstream caller until someone notices in production. Do not skip this step.

@@ -3,6 +3,8 @@ package blueticks
 import (
 	"bytes"
 	"context"
+	cryptorand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,6 +25,10 @@ const (
 	defaultMaxRetries = 3
 	backoffBase       = 500 * time.Millisecond
 	backoffCap        = 8 * time.Second
+
+	// autoKeyPrefix marks a key this package made, so the server can tell it
+	// from a caller's own key.
+	autoKeyPrefix = "bt-auto-"
 )
 
 // retriableStatuses is the set of status codes that trigger a retry on
@@ -82,6 +88,18 @@ func (c *Client) do(ctx context.Context, opts requestOptions) ([]byte, error) {
 		isIdempotent = true
 	}
 
+	// A POST is re-sent when its answer is lost, and the server may already
+	// have acted on it. One key per call, the same on every attempt, lets the
+	// server see the repeat. It does not set isIdempotent: 5xx/429 retries
+	// still need the caller's own key.
+	idempotencyKey := opts.idempotencyKey
+	if idempotencyKey == "" && method == http.MethodPost {
+		var err error
+		if idempotencyKey, err = newAutoKey(); err != nil {
+			return nil, &APIConnectionError{Message: "failed to create idempotency key", Cause: err}
+		}
+	}
+
 	var lastErr error
 	for attempt := 0; attempt <= c.maxRetries; attempt++ {
 		// Build a fresh request each attempt — Go's http.Request body is
@@ -100,8 +118,8 @@ func (c *Client) do(ctx context.Context, opts requestOptions) ([]byte, error) {
 		if bodyBytes != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		if opts.idempotencyKey != "" {
-			req.Header.Set("Idempotency-Key", opts.idempotencyKey)
+		if idempotencyKey != "" {
+			req.Header.Set("Idempotency-Key", idempotencyKey)
 		}
 
 		resp, err := c.httpClient.Do(req)
@@ -160,6 +178,15 @@ func (c *Client) do(ctx context.Context, opts requestOptions) ([]byte, error) {
 		return nil, lastErr
 	}
 	return nil, &APIConnectionError{Message: fmt.Sprintf("exhausted %d retries", c.maxRetries)}
+}
+
+// newAutoKey returns a random key for one POST call and its retries.
+func newAutoKey() (string, error) {
+	b := make([]byte, 16)
+	if _, err := cryptorand.Read(b); err != nil {
+		return "", err
+	}
+	return autoKeyPrefix + hex.EncodeToString(b), nil
 }
 
 // decodeJSON unmarshals the raw bytes into out and returns a ValidationError
